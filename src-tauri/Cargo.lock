@@ -873,7 +873,7 @@ dependencies = [
 
 [[package]]
 name = "filearchitect-app"
-version = "0.12.3"
+version = "0.12.4"
 dependencies = [
  "chrono",
  "core-foundation 0.9.4",

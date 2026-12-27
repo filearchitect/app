@@ -9,9 +9,9 @@ import tempfile
 
 version = sys.argv[1].removeprefix('v')
 if not re.fullmatch(r'\d+\.\d+\.\d+', version) or tuple(map(int, version.split('.'))) < (0, 13, 0):
-    raise SystemExit('The Intel transition policy requires version 0.13.0 or newer')
+    raise SystemExit('The Intel transition policy requires version 0.12.4 or newer')
 repo = 'filearchitect/app'
-bridge = '0.13.0'
+bridge = '0.12.4'
 arches = ['darwin-aarch64'] + (['darwin-x86_64'] if version == bridge else [])
 with tempfile.TemporaryDirectory() as directory:
     root = Path(directory)

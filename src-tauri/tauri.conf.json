@@ -70,7 +70,7 @@
     }
   },
   "productName": "File Architect",
-  "version": "0.12.3",
+  "version": "0.12.4",
   "identifier": "com.filearchitect.app",
   "app": {
     "withGlobalTauri": true,
