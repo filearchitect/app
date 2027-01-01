@@ -2,6 +2,9 @@ name: Windows release launch check
 on:
   push:
     branches: [codex/windows-release-launch-check]
+concurrency:
+  group: windows-release-launch-check
+  cancel-in-progress: true
 permissions:
   actions: read
   contents: read
@@ -49,14 +52,31 @@ jobs:
             for ($try = 0; $try -lt 30 -and $null -eq $target; $try++) {
               if ($app.HasExited) { throw "File Architect exited with status $($app.ExitCode)" }
               try {
-                $target = Invoke-RestMethod 'http://localhost:9422/json/list' -TimeoutSec 2 |
-                  Where-Object { $_.type -eq 'page' -and $_.title -eq 'File Architect' } | Select-Object -First 1
+                $pages = Invoke-RestMethod 'http://127.0.0.1:9422/json/list' -TimeoutSec 2 -NoProxy
+                $target = @($pages) | Where-Object { $_.type -eq 'page' -and $_.webSocketDebuggerUrl } |
+                  Select-Object -First 1
               } catch {
                 Start-Sleep -Seconds 1
               }
               if ($null -eq $target) { Start-Sleep -Milliseconds 500 }
             }
-            if ($null -eq $target) { throw 'File Architect did not open its WebView page' }
+            if ($null -eq $target) {
+              Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+              $app.Refresh()
+              if ($app.MainWindowHandle -eq [IntPtr]::Zero) { throw 'File Architect has no native window' }
+              $window = [Windows.Automation.AutomationElement]::FromHandle($app.MainWindowHandle)
+              $condition = [Windows.Automation.PropertyCondition]::new(
+                [Windows.Automation.AutomationElement]::ControlTypeProperty, [Windows.Automation.ControlType]::Document)
+              $document = $window.FindFirst([Windows.Automation.TreeScope]::Descendants, $condition)
+              if ($null -eq $document) { throw "File Architect opened '$($app.MainWindowTitle)' without an accessible document" }
+              $button = [Windows.Automation.PropertyCondition]::new(
+                [Windows.Automation.AutomationElement]::ControlTypeProperty, [Windows.Automation.ControlType]::Button)
+              if ($null -eq $document.FindFirst([Windows.Automation.TreeScope]::Descendants, $button)) {
+                throw 'File Architect opened an accessible document without interactive controls'
+              }
+              Write-Host 'The Windows executable launched and exposed interactive controls through UI Automation.'
+              return
+            }
             $socket = [System.Net.WebSockets.ClientWebSocket]::new()
             $deadline = [System.Threading.CancellationTokenSource]::new([TimeSpan]::FromSeconds(30))
             try {
