@@ -1,0 +1,92 @@
+name: Windows release launch check
+on:
+  push:
+    branches: [codex/windows-release-launch-check]
+permissions:
+  actions: read
+  contents: read
+jobs:
+  launch:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - version: '0.12.5'
+            build: '53206054828'
+          - version: '0.13.0'
+            build: '53206518129'
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: filearchitect/app
+    steps:
+      - name: Download and launch the release-mode executable
+        shell: pwsh
+        run: |
+          $folder = Join-Path $env:RUNNER_TEMP 'filearchitect-smoke'
+          $run = '${{ matrix.build }}'
+          $available = $false
+          for ($attempt = 0; $attempt -lt 48 -and !$available; $attempt++) {
+            $count = gh api "repos/$env:GH_REPO/actions/runs/$run/artifacts" --jq '[.artifacts[] | select(.name | startswith("windows-x86_64-"))] | length'
+            $available = $LASTEXITCODE -eq 0 -and $count -eq '1'
+            if (!$available) { Start-Sleep -Seconds 10 }
+          }
+          if (!$available) { throw 'The Windows build artifact was not available' }
+          gh run download '${{ matrix.build }}' --pattern 'windows-x86_64-*' --dir $folder
+          if ($LASTEXITCODE -ne 0) { throw 'Could not download the release-mode executable' }
+          $exe = Get-ChildItem $folder -Recurse -Filter 'filearchitect-app.exe' | Select-Object -First 1
+          if ($null -eq $exe -or $exe.VersionInfo.ProductVersion -notin @('${{ matrix.version }}', '${{ matrix.version }}.0')) {
+            throw 'The executable version does not match the requested release'
+          }
+          @{ machineId = 'fa-release-smoke-windows-${{ matrix.version }}' } |
+            ConvertTo-Json | Set-Content -Path (Join-Path $HOME 'fa.json')
+          $env:WEBVIEW2_USER_DATA_FOLDER = Join-Path $env:RUNNER_TEMP 'filearchitect-webview'
+          $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9422'
+          $app = Start-Process -FilePath $exe.FullName -WorkingDirectory $exe.DirectoryName -PassThru
+          try {
+            $target = $null
+            for ($try = 0; $try -lt 30 -and $null -eq $target; $try++) {
+              if ($app.HasExited) { throw "File Architect exited with status $($app.ExitCode)" }
+              try {
+                $target = Invoke-RestMethod 'http://localhost:9422/json/list' -TimeoutSec 2 |
+                  Where-Object { $_.type -eq 'page' -and $_.title -eq 'File Architect' } | Select-Object -First 1
+              } catch {
+                Start-Sleep -Seconds 1
+              }
+              if ($null -eq $target) { Start-Sleep -Milliseconds 500 }
+            }
+            if ($null -eq $target) { throw 'File Architect did not open its WebView page' }
+            $socket = [System.Net.WebSockets.ClientWebSocket]::new()
+            $deadline = [System.Threading.CancellationTokenSource]::new([TimeSpan]::FromSeconds(30))
+            try {
+              $socket.ConnectAsync([Uri]$target.webSocketDebuggerUrl, $deadline.Token).GetAwaiter().GetResult()
+              $rendered = $false
+              for ($id = 1; $id -le 15 -and !$rendered; $id++) {
+                $request = @{
+                  id = $id
+                  method = 'Runtime.evaluate'
+                  params = @{
+                    expression = "Boolean(document.querySelector('#root')?.children.length && document.querySelector('button'))"
+                    returnByValue = $true
+                  }
+                } | ConvertTo-Json -Compress
+                $bytes = [Text.Encoding]::UTF8.GetBytes($request)
+                $socket.SendAsync([ArraySegment[byte]]::new($bytes), 'Text', $true, $deadline.Token).GetAwaiter().GetResult()
+                $buffer = [byte[]]::new(16384)
+                do {
+                  $reply = $socket.ReceiveAsync([ArraySegment[byte]]::new($buffer), $deadline.Token).GetAwaiter().GetResult()
+                  $message = [Text.Encoding]::UTF8.GetString($buffer, 0, $reply.Count) | ConvertFrom-Json
+                } until ($message.id -eq $id)
+                $rendered = $message.result.result.value -eq $true
+                if (!$rendered) { Start-Sleep -Seconds 1 }
+              }
+              if (!$rendered) { throw 'The WebView opened but React controls did not render' }
+              Write-Host 'The Windows executable launched and rendered interactive controls.'
+            } finally {
+              $socket.Dispose()
+              $deadline.Dispose()
+            }
+          } finally {
+            Stop-Process -Id $app.Id -ErrorAction SilentlyContinue
+          }
