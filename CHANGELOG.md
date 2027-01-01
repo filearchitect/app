@@ -4,6 +4,10 @@
 
 - No unreleased changes yet.
 
+## 0.13.0
+
+- New releases are available for Apple Silicon Macs and Windows. Intel Macs can continue using 0.12.5, including its secure folder AI integration.
+
 ## 0.12.5
 
 - Folder AI generation now uses the File Architect API with server-side license checks and rate limits.
