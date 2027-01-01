@@ -8,7 +8,7 @@ import sys
 import tempfile
 
 version = sys.argv[1].removeprefix('v')
-bridge = '0.12.4'
+bridge = '0.12.5'
 if not re.fullmatch(r'\d+\.\d+\.\d+', version) or tuple(map(int, version.split('.'))) < tuple(map(int, bridge.split('.'))):
     raise SystemExit(f'The Intel transition policy requires version {bridge} or newer')
 repo = 'filearchitect/app'

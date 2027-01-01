@@ -20,7 +20,6 @@ jobs:
       VITE_APP_URL: ${{ inputs.server_url }}
       VITE_MAX_LINES_FREE_VERSION: 5
       VITE_LICENSE_CHECK_GRACE_PERIOD_HOURS: 24
-      VITE_DEEPINFRA_API_KEY: ${{ secrets.VITE_DEEPINFRA_API_KEY || secrets.DEEPINFRA_API_KEY }}
     steps:
       - name: Validate private test URL
         shell: bash

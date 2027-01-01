@@ -4,8 +4,9 @@
 
 - No unreleased changes yet.
 
-## 0.12.4
+## 0.12.5
 
+- Folder AI generation now uses the File Architect API with server-side license checks and rate limits.
 - This is the final release for Intel Macs. It includes an update notice for Intel users and will stay available as a legacy download.
 - Apple Silicon Macs move to a dedicated updater feed for future releases.
 - The app now ships directly for macOS and Windows. Setapp support has been retired.

@@ -12,7 +12,7 @@ on:
         default: true
         type: boolean
       build_legacy_intel:
-        description: "Include final Intel transition build (0.12.4 dry run only)"
+        description: "Include final Intel transition build (0.12.5 dry run only)"
         default: false
         type: boolean
       build_windows:
@@ -154,7 +154,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON((github.ref_name == 'v0.12.4' || inputs.build_legacy_intel) && '[{"target_key":"darwin-aarch64","rust_target":"aarch64-apple-darwin","runner":"macos-15"},{"target_key":"darwin-x86_64","rust_target":"x86_64-apple-darwin","runner":"macos-15-intel"}]' || '[{"target_key":"darwin-aarch64","rust_target":"aarch64-apple-darwin","runner":"macos-15"}]') }}
+        include: ${{ fromJSON((github.ref_name == 'v0.12.5' || inputs.build_legacy_intel) && '[{"target_key":"darwin-aarch64","rust_target":"aarch64-apple-darwin","runner":"macos-15"},{"target_key":"darwin-x86_64","rust_target":"x86_64-apple-darwin","runner":"macos-15-intel"}]' || '[{"target_key":"darwin-aarch64","rust_target":"aarch64-apple-darwin","runner":"macos-15"}]') }}
     runs-on: ${{ matrix.runner }}
     env:
       VITE_APP_ENV: production
@@ -162,7 +162,6 @@ jobs:
       VITE_API_URL: https://filearchitect.com/api/v1
       VITE_MAX_LINES_FREE_VERSION: 5
       VITE_LICENSE_CHECK_GRACE_PERIOD_HOURS: 24
-      VITE_DEEPINFRA_API_KEY: ${{ secrets.VITE_DEEPINFRA_API_KEY || secrets.DEEPINFRA_API_KEY }}
       APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
       APPLE_ID: ${{ secrets.APPLE_ID }}
       APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
@@ -235,7 +234,7 @@ jobs:
 
       - name: Limit Intel to the transition release
         if: ${{ matrix.target_key == 'darwin-x86_64' }}
-        run: node scripts/version-check.mjs 0.12.4
+        run: node scripts/version-check.mjs 0.12.5
 
       - name: Validate app version matches tag
         if: ${{ startsWith(github.ref, 'refs/tags/v') }}
@@ -371,15 +370,6 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Validate AI API key env
-        shell: bash
-        run: |
-          set -euo pipefail
-          if [[ -z "${VITE_DEEPINFRA_API_KEY:-}" ]]; then
-            echo "Missing VITE_DEEPINFRA_API_KEY (or DEEPINFRA_API_KEY) repository secret."
-            exit 1
-          fi
-
       - name: Build app
         shell: bash
         run: |
@@ -477,7 +467,6 @@ jobs:
       VITE_API_URL: https://filearchitect.com/api/v1
       VITE_MAX_LINES_FREE_VERSION: 5
       VITE_LICENSE_CHECK_GRACE_PERIOD_HOURS: 24
-      VITE_DEEPINFRA_API_KEY: ${{ secrets.VITE_DEEPINFRA_API_KEY || secrets.DEEPINFRA_API_KEY }}
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - name: Checkout
@@ -520,15 +509,6 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-
-      - name: Validate AI API key env
-        shell: bash
-        run: |
-          set -euo pipefail
-          if [[ -z "${VITE_DEEPINFRA_API_KEY:-}" ]]; then
-            echo "Missing VITE_DEEPINFRA_API_KEY (or DEEPINFRA_API_KEY) repository secret."
-            exit 1
-          fi
 
       - name: Build app
         shell: bash
