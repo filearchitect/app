@@ -213,9 +213,14 @@ export class LicenseService {
       machine_name: machineId,
     });
 
-    const trialLicense = this.convertToStoredLicense(response.data.license);
-    await setStoreValue(LICENSE_KEY, trialLicense);
-    return trialLicense;
+    const serverLicense = response.data.license;
+    const currentLicense = await this.getCurrentLicense();
+    const savedKey = currentLicense?.uuid === serverLicense.uuid
+      ? currentLicense.license_key ?? undefined
+      : undefined;
+    const refreshedLicense = this.convertToStoredLicense(serverLicense, savedKey);
+    await setStoreValue(LICENSE_KEY, refreshedLicense);
+    return refreshedLicense;
   }
 
   /**

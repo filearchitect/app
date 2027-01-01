@@ -46,6 +46,26 @@ describe("direct license activation", () => {
     expect(setStoreValue).toHaveBeenCalledWith("license", license);
   });
 
+  it("keeps the activated key when the machine endpoint refreshes the same license", async () => {
+    const serverLicense = { uuid: "paid-uuid", type: "once", license_key: null };
+    vi.mocked(getStoreValue).mockResolvedValue({ ...serverLicense, license_key: "FA-TEST-KEY" });
+    vi.mocked(makeApiRequest).mockResolvedValue({ data: { license: serverLicense } });
+
+    await expect(LicenseService.updateLicenseOrCreateTrial()).resolves.toMatchObject({
+      uuid: "paid-uuid",
+      license_key: "FA-TEST-KEY",
+    });
+
+    vi.mocked(makeApiRequest).mockResolvedValue({
+      data: { license: { ...serverLicense, uuid: "different-license" } },
+    });
+
+    await expect(LicenseService.updateLicenseOrCreateTrial()).resolves.toMatchObject({
+      uuid: "different-license",
+      license_key: null,
+    });
+  });
+
   it("rejects a machine-limit response without replacing the stored license", async () => {
     vi.mocked(makeApiRequest).mockResolvedValue({
       valid: false,

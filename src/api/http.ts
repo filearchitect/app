@@ -16,19 +16,25 @@ export interface ApiResponse<T> {
  */
 export async function makeApiRequest<T>(
   endpoint: string,
-  payload: Record<string, any>
+  payload: Record<string, any>,
+  options: { bearerToken?: string } = {}
 ): Promise<T> {
   if (!API_BASE_URL) {
     throw new Error("VITE_API_URL is not configured");
   }
 
+  const headers = new Headers({
+    "Content-Type": "application/json",
+    Accept: "application/json",
+  });
+  if (options.bearerToken) {
+    headers.set("Authorization", `Bearer ${options.bearerToken}`);
+  }
   const response = await fetch(`${API_BASE_URL}${endpoint}`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "application/json",
-      },
-      body: JSON.stringify(payload),
+    method: "POST",
+    headers,
+    ...(options.bearerToken ? { maxRedirections: 0 } : {}),
+    body: JSON.stringify(payload),
   });
 
   if (!response.ok) {
@@ -46,7 +52,10 @@ export async function makeApiRequest<T>(
       }
       return text.replaceAll(value, "[redacted]");
     }, serverMessage);
-    throw new Error(message);
+    const safeMessage = options.bearerToken
+      ? message.replaceAll(options.bearerToken, "[redacted]")
+      : message;
+    throw new Error(safeMessage);
   }
 
   return (await response.json()) as T;
